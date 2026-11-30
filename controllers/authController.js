@@ -1,21 +1,17 @@
-// controllers/authController.js
-// Importamos argon2 para cifrar y verificar contraseñas con Argon2id
+//importamos
 const argon2 = require('argon2');
-// Importamos jsonwebtoken para generar el token de sesión del usuario
+//jsonwebtoken genera el token de sesión del usuario
 const jwt = require('jsonwebtoken');
-// Importamos el modelo User para consultar o guardar usuarios en MongoDB
 const User = require('../models/User');
 
-// Registro de nuevo usuario: siempre entra como 'cliente'.
-// Si alguien intenta mandar "role": "administrador" en el cuerpo, se ignora.
 async function registrar(req, res) {
     try {
-        // Limpiamos espacios y normalizamos el correo a minúsculas
+        //limpiamos es y minus
         const name = (req.body.name || '').trim();
         const email = (req.body.email || '').trim().toLowerCase();
         const password = req.body.password || '';
 
-        // Validación básica de campos obligatorios y formato antes de guardar
+        //validaciones
         if (name.length < 2) {
             return res.status(400).json({ message: 'El nombre debe tener al menos 2 caracteres' });
         }
@@ -26,16 +22,16 @@ async function registrar(req, res) {
             return res.status(400).json({ message: 'La contraseña debe tener al menos 6 caracteres' });
         }
 
-        // Revisamos si ya existe alguien registrado con ese correo
+        //Revisamos 
         const existe = await User.findOne({ email });
         if (existe) {
             return res.status(409).json({ message: 'Ese correo ya está registrado' });
         }
 
-        // Encriptamos la contraseña con Argon2id para no guardarla en texto plano
+        //ncriptamos 
         const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
 
-        // Creamos el usuario en la base de datos forzando el rol 'cliente'
+        //Creamos el usuario en la base de datos 
         const nuevoUsuario = await User.create({
             name,
             email,
@@ -43,7 +39,7 @@ async function registrar(req, res) {
             role: 'cliente'
         });
 
-        // Respondemos con los datos públicos del usuario, sin incluir passwordHash
+        //respondemos con los datos públicos del usuario
         return res.status(201).json({
             message: 'Usuario registrado correctamente',
             user: {
@@ -54,43 +50,43 @@ async function registrar(req, res) {
             }
         });
     } catch (err) {
-        // Si ocurre un error inesperado del servidor, devolvemos estado 500
+        //devolvemos estado 500 si hay un error
         return res.status(500).json({ message: 'Error al registrar usuario', error: err.message });
     }
 }
 
-// Inicio de sesión: verifica correo, contraseña con Argon2id y entrega un token
+//inicio de sesión: verifica correo, contraseña con Argon2id y entrega un token
 async function login(req, res) {
     try {
         // Tomamos el correo y contraseña enviados desde la app o cliente API
         const email = (req.body.email || '').trim().toLowerCase();
         const password = req.body.password || '';
 
-        // Verificamos que no vengan vacíos
+        //verificamos que no vengan vacíos
         if (!email || !password) {
             return res.status(400).json({ message: 'Debes ingresar correo y contraseña' });
         }
 
-        // Buscamos el usuario pidiendo explícitamente passwordHash y revisamos que sea válido
+        //buscamos el usuario pidiendo explícitamente passwordHash y revisamos que sea válido
         const usuario = await User.findOne({ email }).select('+passwordHash');
         if (!usuario || !User.esUsuarioValido(usuario)) {
             return res.status(401).json({ message: 'Credenciales incorrectas' });
         }
 
-        // Comparamos la contraseña ingresada contra el hash guardado con Argon2id
+        // somparamos las contraseñas
         const passwordValida = await argon2.verify(usuario.passwordHash, password);
         if (!passwordValida) {
             return res.status(401).json({ message: 'Credenciales incorrectas' });
         }
 
-        // Generamos un token JWT válido por 24 horas con el id del usuario
+        //generamos un token JWT válido por 24 horas con el id del usuario
         const token = jwt.sign(
             { userId: usuario._id },
             process.env.JWT_SECRET,
             { expiresIn: '24h' }
         );
 
-        // Devolvemos el token y datos del usuario, sin exponer passwordHash
+        //devolvemos el token y datos del usuario
         return res.status(200).json({
             message: 'Inicio de sesión exitoso',
             token,
@@ -106,19 +102,19 @@ async function login(req, res) {
     }
 }
 
-// Promover un cliente a administrador (pensado para ejecutarse solo por un admin)
+//promover un cliente a administrador 
 async function promoverAAdmin(req, res) {
     try {
-        // Obtenemos el id del usuario desde los parámetros de la ruta
+        //obtenemos el id del usuario
         const { id } = req.params;
 
-        // Buscamos al usuario por su id
+        //buscamos al usuario por su id
         const usuario = await User.findById(id);
         if (!usuario) {
             return res.status(404).json({ message: 'Usuario no encontrado' });
         }
 
-        // Cambiamos su rol a 'administrador' y guardamos el cambio en MongoDB
+        //cambiamos su rol a 'administrador' y guardamos el cambio en MongoDB
         usuario.role = 'administrador';
         await usuario.save();
 
@@ -137,10 +133,10 @@ async function promoverAAdmin(req, res) {
     }
 }
 
-// Listar usuarios válidos (excluye registros inválidos que existan en la base de datos)
+//Listar usuarios válidos
 async function listarUsuarios(req, res) {
     try {
-        // Consultamos todos los usuarios y filtramos solo los que cumplan con esUsuarioValido
+        //consultamos todos los usuarios y filtramos solo los que cumplan con esUsuarioValido
         const usuariosRaw = await User.find();
         const usuariosValidos = usuariosRaw
             .filter((u) => User.esUsuarioValido(u))
